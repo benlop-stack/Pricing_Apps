@@ -1,10 +1,22 @@
 """Core scraping engine using Playwright for headless browser automation."""
 
 import asyncio
+import glob
+import os
 import random
 from contextlib import asynccontextmanager
 
 from playwright.async_api import async_playwright, Browser, BrowserContext, Page
+
+
+def _find_chromium_executable() -> str | None:
+    """Auto-detect a locally installed Chromium from the Playwright cache."""
+    cache = os.path.expanduser("~/.cache/ms-playwright")
+    candidates = sorted(glob.glob(f"{cache}/chromium-*/chrome-linux/chrome"), reverse=True)
+    for path in candidates:
+        if os.path.isfile(path) and os.access(path, os.X_OK):
+            return path
+    return None
 
 # Rotate user agents to reduce blocking
 USER_AGENTS = [
@@ -27,10 +39,15 @@ class ScrapingEngine:
     async def start(self) -> None:
         """Launch the browser."""
         self._playwright = await async_playwright().start()
-        self._browser = await self._playwright.chromium.launch(
-            headless=self.headless,
-            slow_mo=self.slow_mo,
-        )
+        launch_kwargs = dict(headless=self.headless, slow_mo=self.slow_mo)
+
+        # If the default Playwright chromium isn't found, fall back to a
+        # locally cached version (handles version-mismatch scenarios).
+        exe = _find_chromium_executable()
+        if exe:
+            launch_kwargs["executable_path"] = exe
+
+        self._browser = await self._playwright.chromium.launch(**launch_kwargs)
 
     async def stop(self) -> None:
         """Close the browser and cleanup."""

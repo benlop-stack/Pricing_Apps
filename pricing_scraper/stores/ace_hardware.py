@@ -3,7 +3,7 @@
 import re
 
 from bs4 import BeautifulSoup
-from playwright.async_api import Page, TimeoutError as PlaywrightTimeout
+from playwright.async_api import Page, TimeoutError as PlaywrightTimeout, Error as PlaywrightError
 
 from pricing_scraper.engine import ScrapingEngine
 from pricing_scraper.models import Product
@@ -35,7 +35,7 @@ class AceHardwareScraper(BaseStoreScraper):
             page: Page
             try:
                 await page.goto(url, wait_until="domcontentloaded", timeout=30000)
-            except PlaywrightTimeout:
+            except (PlaywrightTimeout, PlaywrightError):
                 return products
 
             # Wait for product grid to appear
